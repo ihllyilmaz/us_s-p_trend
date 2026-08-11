@@ -1,0 +1,46 @@
+name: 7/24 ABD Borsası Seans Taraması & Telegram Botu
+
+on:
+  schedule:
+    # TSİ (UTC+3) ABD BORSA SAATLERİNE GÖRE 3 DEFA OTOMATİK TARAMA:
+    # 16:45 TSİ (13:45 UTC) -> ABD Borsa Açılış & İlk Sinyal Taraması
+    # 19:45 TSİ (16:45 UTC) -> ABD Seans Ortası Taraması
+    # 23:15 TSİ (20:15 UTC) -> ABD Seans Kapanış & Gün Sonu Taraması
+    - cron: '45 13 * * 1-5'
+    - cron: '45 16 * * 1-5'
+    - cron: '15 20 * * 1-5'
+  workflow_dispatch: # Manuel çalıştırma butonu
+
+jobs:
+  run-us-scan:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Code Checkout
+        uses: actions/checkout@v4
+
+      - name: Python 3.10 Setup
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install yfinance pandas numpy requests pytz
+
+      - name: Run US Stock Portfolio Scanner & Send Telegram Notification
+        env:
+          TELEGRAM_CHAT_ID: '5695510635'
+        run: |
+          SCANNER_PATH=$(find . -name "run_us_scanner_cron.py" | head -n 1)
+          if [ -n "$SCANNER_PATH" ]; then
+            SCANNER_DIR=$(dirname "$SCANNER_PATH")
+            echo "Executing US Cron Scanner at: $SCANNER_PATH inside dir: $SCANNER_DIR"
+            export PYTHONPATH=".:$SCANNER_DIR:$GITHUB_WORKSPACE:$GITHUB_WORKSPACE/us_stock_backtester:$PYTHONPATH"
+            cd "$SCANNER_DIR"
+            python run_us_scanner_cron.py "⚡ 7/24 GitHub Bulut ABD Taraması"
+          else
+            echo "ERROR: run_us_scanner_cron.py file could not be found in repository!"
+            exit 1
+          fi
